@@ -18,6 +18,11 @@ export async function buatIklan(_: string | null, formData: FormData) {
   const nilai = Number(formData.get("nilai_barang"));
   const area = String(formData.get("area") ?? "").trim();
 
+  let foto: unknown = [];
+  try {
+    foto = JSON.parse(String(formData.get("foto") ?? "[]"));
+  } catch {}
+
   if (nama.length < 3) return "Nama barang minimal 3 karakter.";
   if (!kategoriId) return "Pilih kategori.";
   if (!Number.isInteger(harga) || harga < 1000)
@@ -27,15 +32,25 @@ export async function buatIklan(_: string | null, formData: FormData) {
   if (nilai > NILAI_MAKS)
     return "Barang bernilai di atas Rp1.000.000 belum bisa diiklankan di versi 1.";
   if (!area) return "Isi area lokasi barang.";
+  if (
+    !Array.isArray(foto) ||
+    foto.length < 1 ||
+    foto.length > 4 ||
+    !foto.every(
+      (p) => typeof p === "string" && p.startsWith(`${user.id}/`) && !p.includes("..")
+    )
+  )
+    return "Foto tidak valid. Unggah ulang fotonya.";
 
   const { error } = await supabase.from("barang").insert({
-    pemilik_id: user.id, // diambil dari sesi, bukan dari formulir
+    pemilik_id: user.id,
     kategori_id: kategoriId,
     nama,
     deskripsi,
     harga_per_hari: harga,
     nilai_barang: nilai,
     area,
+    foto,
   });
   if (error) return "Gagal menyimpan iklan. Coba lagi.";
 
@@ -45,7 +60,15 @@ export async function buatIklan(_: string | null, formData: FormData) {
 
 export async function hapusIklan(formData: FormData) {
   const supabase = await createClient();
-  await supabase.from("barang").delete().eq("id", Number(formData.get("id")));
+  const { data: dihapus } = await supabase
+    .from("barang")
+    .delete()
+    .eq("id", Number(formData.get("id")))
+    .select("foto");
+
+  const foto = dihapus?.[0]?.foto as string[] | undefined;
+  if (foto?.length) await supabase.storage.from("foto-barang").remove(foto);
+
   revalidatePath("/iklan/saya");
   revalidatePath("/");
 }
