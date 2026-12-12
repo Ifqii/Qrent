@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { fotoUrl, rupiah, satu } from "@/lib/format";
+import { fotoUrl, rupiah, satu, tgl } from "@/lib/format";
+import FormSewa from "@/components/FormSewa";
+import PetaBarang from "@/components/PetaBarang";
 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -9,17 +11,26 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(num)) notFound();
 
   const supabase = await createClient();
-  const { data: b } = await supabase
-    .from("barang")
-    .select("id, nama, deskripsi, harga_per_hari, nilai_barang, area, foto, kategori(emoji, nama), profil(nama)")
-    .eq("id", num)
-    .eq("aktif", true)
-    .maybeSingle();
+  const [{ data: b }, { data: klaim }, { data: terisi }] = await Promise.all([
+    supabase
+      .from("barang")
+      .select("id, pemilik_id, nama, deskripsi, harga_per_hari, nilai_barang, area, lat, lng, foto, kategori(emoji, nama), profil(nama)")
+      .eq("id", num)
+      .eq("aktif", true)
+      .maybeSingle(),
+    supabase.auth.getClaims(),
+    supabase.rpc("tanggal_terisi", { p_barang: num }),
+  ]);
   if (!b) notFound();
 
+  const uid = klaim?.claims?.sub;
   const kat = satu(b.kategori);
   const pemilik = satu(b.profil);
   const foto: string[] = b.foto ?? [];
+  const hariIni = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  const daftarTerisi = ((terisi ?? []) as { mulai: string; selesai: string }[]).map((r) =>
+    r.mulai === r.selesai ? tgl(r.mulai) : `${tgl(r.mulai)} – ${tgl(r.selesai)}`
+  );
 
   return (
     <div className="grid gap-8 lg:grid-cols-5">
@@ -40,6 +51,17 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             ))}
           </div>
         )}
+        {b.lat != null && b.lng != null && (
+          <div className="mt-6">
+            <h2 className="mb-2 font-semibold">Perkiraan lokasi</h2>
+            <PetaBarang
+              titik={[{ id: b.id, nama: b.nama, lat: b.lat, lng: b.lng, emoji: kat?.emoji ?? "📦", harga: rupiah(b.harga_per_hari) + " / hari" }]}
+              pusat={null}
+              radiusKm={null}
+              tinggi="h-56"
+            />
+          </div>
+        )}
       </div>
 
       <div className="lg:col-span-2">
@@ -58,10 +80,17 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
         {b.deskripsi && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed">{b.deskripsi}</p>}
 
-        <button disabled className="mt-6 w-full rounded-xl bg-brand-600 py-3 font-semibold text-white opacity-50">
-          Ajukan sewa (segera hadir)
-        </button>
-        <p className="mt-2 text-center text-xs text-muted">Alamat lengkap tampil setelah pemilik menyetujui sewa.</p>
+        <FormSewa
+          barangId={b.id}
+          harga={b.harga_per_hari}
+          terisi={daftarTerisi}
+          hariIni={hariIni}
+          sudahMasuk={!!uid}
+          milikSendiri={uid === b.pemilik_id}
+        />
+        <p className="mt-2 text-center text-xs text-muted">
+          Alamat lengkap tampil setelah pemilik menyetujui sewa.
+        </p>
       </div>
     </div>
   );

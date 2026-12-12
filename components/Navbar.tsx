@@ -20,6 +20,9 @@ export default async function Navbar() {
               <Link href="/iklan/saya" className="hidden px-3 py-2 hover:text-brand-600 sm:block">
                 Iklan saya
               </Link>
+              <Link href="/booking" className="px-3 py-2 hover:text-brand-600">
+                Booking
+              </Link>
               <Link href="/profil" className="px-3 py-2 hover:text-brand-600">
                 Profil
               </Link>

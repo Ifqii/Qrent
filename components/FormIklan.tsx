@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { buatIklan } from "@/app/iklan/actions";
 import { createClient } from "@/lib/supabase/client";
 import { btn, input } from "@/lib/ui";
+import PetaPilih from "@/components/PetaPilih";
 
 type Kategori = { id: number; nama: string; emoji: string | null };
 
@@ -15,7 +16,11 @@ async function kecilkan(file: File): Promise<Blob> {
   canvas.height = Math.round(bmp.height * skala);
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return new Promise((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Foto tidak bisa diproses."))), "image/jpeg", 0.8)
+    canvas.toBlob(
+      (b) => (b ? res(b) : rej(new Error("Foto tidak bisa diproses."))),
+      "image/jpeg",
+      0.8,
+    ),
   );
 }
 
@@ -29,12 +34,17 @@ export default function FormIklan({ kategori }: { kategori: Kategori[] }) {
     e.preventDefault();
     const form = e.currentTarget;
     setGalat(null);
-    if (berkas.length === 0) return setGalat("Tambahkan minimal 1 foto barang.");
+    if (!new FormData(form).get("lat"))
+      return setGalat("Tandai lokasi barang di peta.");
+    if (berkas.length === 0)
+      return setGalat("Tambahkan minimal 1 foto barang.");
 
     setMengunggah(true);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) throw new Error("Sesi habis. Silakan masuk lagi.");
 
       const paths: string[] = [];
@@ -62,54 +72,104 @@ export default function FormIklan({ kategori }: { kategori: Kategori[] }) {
   const sibuk = pending || mengunggah;
 
   return (
-    <form onSubmit={kirim} className="mt-6 space-y-4 rounded-2xl border border-line bg-white p-6">
+    <form
+      onSubmit={kirim}
+      className="mt-6 space-y-4 rounded-2xl border border-line bg-white p-6"
+    >
       <div className={label}>
         Foto barang (maksimal 4)
         <input
           type="file"
           accept="image/*"
           multiple
-          onChange={(e) => setBerkas(Array.from(e.target.files ?? []).slice(0, 4))}
+          onChange={(e) =>
+            setBerkas(Array.from(e.target.files ?? []).slice(0, 4))
+          }
           className="text-sm font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"
         />
         {berkas.length > 0 && (
           <div className="mt-1 grid grid-cols-4 gap-2">
             {berkas.map((f) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={f.name + f.size} src={URL.createObjectURL(f)} alt="" className="aspect-square rounded-lg object-cover" />
+              <img
+                key={f.name + f.size}
+                src={URL.createObjectURL(f)}
+                alt=""
+                className="aspect-square rounded-lg object-cover"
+              />
             ))}
           </div>
         )}
       </div>
-      <label className={label}>Nama barang
+      <label className={label}>
+        Nama barang
         <input name="nama" required className={input} />
       </label>
-      <label className={label}>Kategori
+      <label className={label}>
+        Kategori
         <select name="kategori_id" required defaultValue="" className={input}>
-          <option value="" disabled>Pilih kategori</option>
+          <option value="" disabled>
+            Pilih kategori
+          </option>
           {kategori.map((k) => (
-            <option key={k.id} value={k.id}>{k.emoji} {k.nama}</option>
+            <option key={k.id} value={k.id}>
+              {k.emoji} {k.nama}
+            </option>
           ))}
         </select>
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={label}>Harga sewa per hari (Rp)
-          <input name="harga_per_hari" type="number" min={1000} required className={input} />
+        <label className={label}>
+          Harga sewa per hari (Rp)
+          <input
+            name="harga_per_hari"
+            type="number"
+            min={1000}
+            required
+            className={input}
+          />
         </label>
-        <label className={label}>Perkiraan nilai barang (Rp)
-          <input name="nilai_barang" type="number" min={1000} max={1000000} required className={input} />
-          <span className="text-xs font-normal text-muted">Maksimal Rp1.000.000 di versi 1.</span>
+        <label className={label}>
+          Perkiraan nilai barang (Rp)
+          <input
+            name="nilai_barang"
+            type="number"
+            min={1000}
+            max={1000000}
+            required
+            className={input}
+          />
+          <span className="text-xs font-normal text-muted">
+            Maksimal Rp1.000.000 di versi 1.
+          </span>
         </label>
       </div>
-      <label className={label}>Area lokasi
-        <input name="area" placeholder="Contoh: nama kecamatan" required className={input} />
+            <label className={label}>Area (nama kecamatan atau kawasan)
+        <input name="area" placeholder="Contoh: Kawasan Timur" required className={input} />
       </label>
-      <label className={label}>Deskripsi dan aturan sewa
+      <div className={label}>
+        Lokasi barang di peta
+        <PetaPilih />
+      </div>
+      <label className={label}>Alamat lengkap
+        <input name="alamat" required className={input} />
+        <span className="text-xs font-normal text-muted">
+          Hanya tampil ke penyewa setelah kamu menyetujui sewa.
+        </span>
+      </label>
+      <label className={label}>
+        Deskripsi dan aturan sewa
         <textarea name="deskripsi" rows={4} className={input} />
       </label>
-      {(galat || pesan) && <p className="text-sm text-red-600">{galat ?? pesan}</p>}
+      {(galat || pesan) && (
+        <p className="text-sm text-red-600">{galat ?? pesan}</p>
+      )}
       <button disabled={sibuk} className={btn}>
-        {mengunggah ? "Mengunggah foto…" : pending ? "Menyimpan…" : "Pasang iklan"}
+        {mengunggah
+          ? "Mengunggah foto…"
+          : pending
+            ? "Menyimpan…"
+            : "Pasang iklan"}
       </button>
     </form>
   );

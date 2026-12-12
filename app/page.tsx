@@ -2,35 +2,86 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import BarangCard, { type BarangItem } from "@/components/BarangCard";
+import FilterBar from "@/components/FilterBar";
+import PetaBarang, { type Titik } from "@/components/PetaBarang";
+import { rupiah } from "@/lib/format";
 
-async function DaftarBarang() {
+type SP = Promise<Record<string, string | string[] | undefined>>;
+
+async function Hasil({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const ambil = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const q = ambil("q").slice(0, 60);
+  const kat = ambil("kat");
+  const lat = Number(ambil("lat"));
+  const lng = Number(ambil("lng"));
+  const adaPusat =
+    ambil("lat") !== "" && ambil("lng") !== "" && Number.isFinite(lat) && Number.isFinite(lng);
+  const km = Math.min(50, Math.max(1, Number(ambil("km")) || 5));
+
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("barang")
-    .select("id, nama, harga_per_hari, area, foto, kategori(emoji, nama), profil(nama)")
-    .eq("aktif", true)
-    .order("dibuat_pada", { ascending: false })
-    .limit(24);
+  const [{ data: kategori }, { data, error }] = await Promise.all([
+    supabase.from("kategori").select("id, nama, emoji").order("id"),
+    supabase.rpc("cari_barang", {
+      p_q: q || null,
+      p_kategori: Number(kat) || null,
+      p_lat: adaPusat ? lat : null,
+      p_lng: adaPusat ? lng : null,
+      p_radius_km: adaPusat ? km : null,
+    }),
+  ]);
 
-  if (error) return <p className="text-red-600">Gagal memuat: {error.message}</p>;
   const barang = (data ?? []) as BarangItem[];
-  if (!barang.length)
-    return (
-      <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
-        Belum ada iklan. Jadilah yang pertama memasang iklan.
-      </p>
-    );
+  const titik: Titik[] = barang
+    .filter((b) => b.lat != null && b.lng != null)
+    .map((b) => ({
+      id: b.id,
+      nama: b.nama,
+      lat: b.lat as number,
+      lng: b.lng as number,
+      emoji: b.kategori_emoji ?? "📦",
+      harga: rupiah(b.harga_per_hari) + " / hari",
+    }));
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {barang.map((b) => (
-        <li key={b.id}><BarangCard b={b} /></li>
-      ))}
-    </ul>
+    <>
+      <FilterBar
+        kategori={kategori ?? []}
+        awal={{ q, kat, km: String(km), lat: adaPusat ? String(lat) : "", lng: adaPusat ? String(lng) : "" }}
+      />
+      {error && <p className="mt-4 text-red-600">Gagal memuat: {error.message}</p>}
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          {barang.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
+              Tidak ada iklan yang cocok. Coba ubah pencarian atau perbesar radius.
+            </p>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {barang.map((b) => (
+                <li key={b.id}><BarangCard b={b} /></li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="lg:col-span-2">
+          <div className="lg:sticky lg:top-20">
+            <PetaBarang
+              titik={titik}
+              pusat={adaPusat ? { lat, lng } : null}
+              radiusKm={adaPusat ? km : null}
+            />
+            <p className="mt-2 text-xs text-muted">
+              Lokasi di peta adalah perkiraan. Alamat lengkap tampil setelah sewa disetujui.
+            </p>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
-export default function Home() {
+export default function Home({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <section className="bg-gradient-to-br from-brand-600 to-brand-700 text-white">
@@ -54,9 +105,9 @@ export default function Home() {
       </section>
 
       <main id="iklan" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-10">
-        <h2 className="mb-5 text-xl font-bold">Iklan terbaru</h2>
+        <h2 className="mb-5 text-xl font-bold">Temukan barang</h2>
         <Suspense fallback={<p className="text-muted">Memuat iklan…</p>}>
-          <DaftarBarang />
+          <Hasil searchParams={searchParams} />
         </Suspense>
       </main>
     </>

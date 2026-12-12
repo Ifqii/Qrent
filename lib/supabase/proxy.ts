@@ -14,20 +14,23 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
+            request.cookies.set(name, value),
           );
           response = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
+            response.cookies.set(name, value, options),
           );
         },
       },
-    }
+    },
   );
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const butuhLogin = path.startsWith("/profil") || path.startsWith("/iklan");
+  const butuhLogin =
+    path.startsWith("/profil") ||
+    path.startsWith("/iklan") ||
+    path.startsWith("/booking");
 
   if (!data?.claims && butuhLogin) {
     const url = request.nextUrl.clone();
