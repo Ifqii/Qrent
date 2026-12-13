@@ -52,3 +52,27 @@ export async function ubahStatus(formData: FormData) {
   if (error) redirect(`/booking?galat=${encodeURIComponent(pesanDb(error))}`);
   redirect("/booking");
 }
+
+export async function kirimUlasan(formData: FormData) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/masuk");
+
+  const bookingId = Number(formData.get("booking_id"));
+  const bintang = Number(formData.get("bintang"));
+  const komentar = String(formData.get("komentar") ?? "").trim().slice(0, 500);
+  const kembali = `/booking/${bookingId}`;
+
+  if (!bookingId || !Number.isInteger(bintang) || bintang < 1 || bintang > 5)
+    redirect(`${kembali}?galat=${encodeURIComponent("Pilih jumlah bintang.")}`);
+
+  const { error } = await supabase
+    .from("ulasan")
+    .insert({ booking_id: bookingId, penilai_id: user.id, bintang, komentar });
+
+  revalidatePath(kembali);
+  revalidatePath("/");
+  if (error)
+    redirect(`${kembali}?galat=${encodeURIComponent("Ulasan gagal dikirim, atau sudah pernah dikirim.")}`);
+  redirect(kembali);
+}
