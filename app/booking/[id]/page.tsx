@@ -7,6 +7,7 @@ import { kirimUlasan, ubahStatus } from "../actions";
 import ChatBox, { type Pesan } from "@/components/ChatBox";
 import UnggahKondisi from "@/components/UnggahKondisi";
 import { btn, btnGhost, input } from "@/lib/ui";
+import FormLapor from "@/components/FormLapor";
 
 type Rel<T> = T | T[] | null;
 
@@ -297,6 +298,7 @@ async function Isi({
           )}
         </section>
       )}
+      <FormLapor barangId={barang.id} bookingId={k.id} />
     </div>
   );
 }

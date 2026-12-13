@@ -30,7 +30,8 @@ export async function updateSession(request: NextRequest) {
   const butuhLogin =
     path.startsWith("/profil") ||
     path.startsWith("/iklan") ||
-    path.startsWith("/booking");
+    path.startsWith("/booking") ||
+    path.startsWith("/admin");
 
   if (!data?.claims && butuhLogin) {
     const url = request.nextUrl.clone();

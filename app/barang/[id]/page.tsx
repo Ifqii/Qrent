@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fotoUrl, rupiah, satu, tgl } from "@/lib/format";
 import FormSewa from "@/components/FormSewa";
 import PetaBarang from "@/components/PetaBarang";
+import FormLapor from "@/components/FormLapor";
 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -164,6 +165,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           sudahMasuk={!!uid}
           milikSendiri={uid === b.pemilik_id}
         />
+        {uid && uid !== b.pemilik_id && <FormLapor barangId={b.id} />}
         <p className="mt-2 text-center text-xs text-muted">
           Alamat lengkap tampil setelah pemilik menyetujui sewa.
         </p>
